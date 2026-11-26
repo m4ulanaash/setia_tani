@@ -1,0 +1,40 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Tabel User - dibuat oleh Orang 1 (Authentication)
+// roleId akan dihubungkan ke tabel Role yang dibuat oleh Orang 2 (Authorization)
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  roleId       String    @default("USER") // FK ke tabel Role milik Orang 2 (sinkronisasi diperlukan)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relasi ke tabel Session
+  sessions     Session[]
+
+  @@map("users")
+}
+
+// Tabel Session - menyimpan sesi login aktif
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
