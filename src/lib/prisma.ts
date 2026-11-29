@@ -11,8 +11,22 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL ?? "";
-  const pool = new Pool({ connectionString });
+  const connectionString = process.env.DATABASE_URL?.trim();
+
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL belum di-set. Copy .env.example menjadi .env lalu isi " +
+        "connection string dari Supabase Dashboard > Connect. " +
+        "Setelah itu jalankan `npm run db:check` untuk mengetes koneksi.",
+    );
+  }
+
+  const pool = new Pool({
+    connectionString,
+    // Jangan menggantung tanpa batas kalau database tidak bisa dihubungi.
+    connectionTimeoutMillis: 10_000,
+  });
+
   const adapter = new PrismaPg(pool);
 
   return new PrismaClient({

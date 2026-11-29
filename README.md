@@ -1,36 +1,135 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Setia Tani
 
-## Getting Started
+Aplikasi web untuk petani: katalog hasil tani, autentikasi pengguna, dan konten
+editorial. Dibangun dengan Next.js 16 (App Router), Prisma 7, PostgreSQL, dan
+Sanity sebagai CMS.
 
-First, run the development server:
+## Tech stack
+
+| Bagian | Teknologi |
+| --- | --- |
+| Framework | Next.js 16 (App Router) |
+| Database | PostgreSQL (Supabase, project bersama) |
+| ORM | Prisma 7 + `@prisma/adapter-pg` |
+| Auth | JWT (`jose`) + `bcryptjs`, session disimpan di tabel `sessions` |
+| CMS | Sanity |
+| Styling | Tailwind CSS 4 |
+
+## Prasyarat
+
+- Node.js **20.12+** (dipakai `process.loadEnvFile`)
+- Akses ke project Supabase tim — **jangan bikin project sendiri**
+- Git
+
+## Setup pertama kali
 
 ```bash
+# 1. Install dependency
+npm install
+
+# 2. Buat file .env dari template
+#    PowerShell
+Copy-Item .env.example .env
+#    Git Bash / macOS / Linux
+cp .env.example .env
+
+# 3. Isi DATABASE_URL dan DIRECT_URL
+#    Supabase Dashboard > project > Connect > copy connection string
+#    Detailnya ada di komentar .env.example
+
+# 4. Tes koneksi database
+npm run db:check
+
+# 5. Terapkan schema database
+npm run db:generate
+npm run db:deploy
+
+# 6. Jalankan aplikasi
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Kalau langkah 4 gagal, jangan lanjut. Baca bagian [Troubleshooting](#troubleshooting)
+— pesan errornya sudah menjelaskan penyebabnya.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Perintah
 
-## Learn More
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Jalankan server development |
+| `npm run db:check` | Tes koneksi database + tampilkan status migration |
+| `npm run db:generate` | Generate Prisma Client setelah schema berubah |
+| `npm run db:migrate` | Buat migration baru dari perubahan `schema.prisma` (**hanya 1 orang**) |
+| `npm run db:deploy` | Terapkan migration yang sudah ada ke database |
+| `npm run db:studio` | Buka GUI database di browser |
+| `npm run lint` | Cek lint |
 
-To learn more about Next.js, take a look at the following resources:
+## Aturan tim untuk database
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ini bagian yang paling sering bikin error kalau dilanggar.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Satu database, satu `DATABASE_URL`.** Semua orang nembak ke project
+   Supabase yang sama. Jangan ada yang bikin database lokal sendiri lalu heran
+   datanya beda.
 
-## Deploy on Vercel
+2. **Hanya satu orang yang menjalankan `npm run db:migrate`.** Perintah ini
+   membuat file migration dan mengubah database. Kalau dua orang jalan
+   bersamaan, migration bisa bentrok.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. **Anggota lain cukup `npm run db:deploy`.** Setelah `git pull` dan ada folder
+   baru di `prisma/migrations/`, jalankan `db:deploy` (bukan `db:migrate`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. **Siapa pun yang mengubah `prisma/schema.prisma` wajib lapor di grup** dan
+   menjalankan `npm run db:generate` setelah pull.
+
+5. **`.env` tidak pernah di-commit.** Bagikan isinya lewat tempat privat
+   (password manager / file bersama), bukan chat yang tenggelam. Kalau password
+   database direset, semua orang harus update `.env` masing-masing.
+
+6. **`JWT_SECRET` harus sama di semua environment lokal.** Kalau beda, session
+   login yang dibuat satu orang tidak dikenali di mesin orang lain.
+
+## Troubleshooting
+
+| Gejala | Penyebab | Solusi |
+| --- | --- | --- |
+| `[GAGAL] Password database salah` | Password di `.env` salah, atau sudah direset orang lain | Reset di Supabase > Project Settings > Database, lalu update `.env` semua orang |
+| `[GAGAL] Tidak bisa menjangkau server database` | Project Supabase free tier auto-pause setelah ~7 hari tanpa aktivitas | Buka Supabase Dashboard, restore project, coba lagi |
+| `DATABASE_URL belum di-set` | Belum ada `.env`, atau variabel tidak terbaca | Copy `.env.example` jadi `.env`, jalankan `npm run db:check` |
+| `Tenant or user not found` | Username pooler salah, atau project paused | Username harus `postgres.<PROJECT_REF>`, cek juga status project |
+| `prisma migrate` gagal / hang di Supabase | Lewat pooler (port 6543) yang tidak mendukung prepared statement | Isi `DIRECT_URL` (port 5432), Prisma CLI otomatis memakainya |
+| Error `did not initialize yet` / Prisma Client hilang | Client belum digenerate | `npm run db:generate` |
+| `JWT_SECRET tidak ditemukan` | `.env` belum diisi | Tambahkan `JWT_SECRET` (generate dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
+| Data berbeda antar anggota | Ada yang pakai database lokal | Samakan `DATABASE_URL` ke project Supabase tim |
+
+Catatan: password database Supabase **tidak bisa dilihat lagi** setelah project
+dibuat. Satu-satunya jalan kalau lupa adalah reset. Karena itu simpan di tempat
+yang bisa diakses tim.
+
+## Struktur proyek
+
+```
+app/                   # halaman & route (App Router)
+  page.tsx
+  dashboard/
+  studio/              # Sanity Studio
+components/
+prisma/
+  schema.prisma        # definisi model (User, Session, dst.)
+  migrations/          # riwayat migration, ikut di-commit
+sanity/                # konfigurasi & schema Sanity
+scripts/
+  db-check.mjs         # pengecekan koneksi database
+src/
+  lib/prisma.ts        # singleton Prisma Client
+  lib/session.ts       # helper session JWT
+  lib/rate-limit.ts
+  types/auth.ts
+```
+
+## Deploy
+
+Tambahkan `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, dan `NEXT_PUBLIC_APP_URL`
+di environment variables platform hosting (misalnya Vercel). Jalankan
+`npm run db:deploy` saat ada migration baru.
