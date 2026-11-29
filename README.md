@@ -63,6 +63,7 @@ Kalau langkah 4 gagal, jangan lanjut. Baca bagian [Troubleshooting](#troubleshoo
 | `npm run db:migrate` | Buat migration baru dari perubahan `schema.prisma` (**hanya 1 orang**) |
 | `npm run db:deploy` | Terapkan migration yang sudah ada ke database |
 | `npm run db:studio` | Buka GUI database di browser |
+| `npm run typecheck` | Cek tipe TypeScript tanpa build |
 | `npm run lint` | Cek lint |
 
 ## Aturan tim untuk database
@@ -110,11 +111,24 @@ yang bisa diakses tim.
 ## Struktur proyek
 
 ```
-app/                   # halaman & route (App Router)
-  page.tsx
-  dashboard/
+app/
+  layout.tsx           # root layout: html, body, font
+  (site)/              # halaman publik: Navbar + Footer dipasang di layout ini
+    layout.tsx
+    page.tsx           # landing page (merakit section)
+    dashboard/
+  (auth)/              # halaman login & register (tanpa Navbar)
+    layout.tsx
+    login/
+    register/
   studio/              # Sanity Studio
+  error.tsx            # error boundary
+  loading.tsx          # loading state
+  not-found.tsx        # halaman 404
+proxy.ts               # guard /dashboard (redirect ke /login)
 components/
+  sections/            # Hero, About, Products, Articles, Cta
+  auth/                # LoginForm, RegisterForm
 prisma/
   schema.prisma        # definisi model (User, Session, dst.)
   migrations/          # riwayat migration, ikut di-commit
@@ -122,11 +136,26 @@ sanity/                # konfigurasi & schema Sanity
 scripts/
   db-check.mjs         # pengecekan koneksi database
 src/
+  actions/auth/        # server action login, register, logout
   lib/prisma.ts        # singleton Prisma Client
   lib/session.ts       # helper session JWT
+  lib/auth.ts          # requireUser() untuk halaman yang wajib login
   lib/rate-limit.ts
-  types/auth.ts
+  types/
+docs/
+  jobdesk/             # pembagian tugas per anggota
+  arsip/               # dokumen lama yang sudah tidak dipakai
 ```
+
+Alias import yang tersedia (lihat `tsconfig.json`):
+
+| Alias | Folder |
+| --- | --- |
+| `@/components/*` | `components/` |
+| `@/lib/*` | `src/lib/` |
+| `@/actions/*` | `src/actions/` |
+| `@/types/*` | `src/types/` |
+| `@/sanity/*` | `sanity/` |
 
 ## Deploy
 

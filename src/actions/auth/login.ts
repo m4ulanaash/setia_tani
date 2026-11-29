@@ -97,7 +97,7 @@ export async function loginUser(
       // await createAuditLog({ action: "LOGIN_FAILED", resource: "Auth", email, ipAddress: ip, userAgent, timestamp: new Date() });
 
       console.warn(
-        `[loginUser] Login gagal untuk email: ${email} | IP: ${ip} | Sisa percobaan: ${remaining}`
+        `[loginUser] Login gagal untuk email: ${email} | IP: ${ip} | UA: ${userAgent ?? "-"} | Sisa percobaan: ${remaining}`
       );
       return {
         success: false,

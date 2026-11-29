@@ -1,5 +1,12 @@
 # 📋 Setia Tani - Web Development Plan & Priorities
 
+> **Status: ARSIP (tidak lagi jadi acuan).**
+> Dokumen ini ditulis sebelum project jalan dan sudah tidak sesuai kenyataan:
+> menyebut `tailwind.config.ts` (Tailwind 4 memakai `@theme` di `globals.css`)
+> dan `npx create-next-app` (project sudah ada). Acuan terbaru ada di
+> [`README.md`](../../README.md) dan [`docs/jobdesk/`](../jobdesk/JOBDESK_AAA.md).
+> Disimpan hanya untuk catatan sejarah.
+
 Dokumen ini berisi panduan langkah demi langkah dan prioritas pengerjaan untuk membangun website *company profile* Setia Tani agar terstruktur, responsif, dan rapi.
 
 ---

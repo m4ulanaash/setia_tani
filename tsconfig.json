@@ -19,7 +19,11 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*", "./*"]
+      "@/components/*": ["./components/*"],
+      "@/sanity/*": ["./sanity/*"],
+      "@/lib/*": ["./src/lib/*"],
+      "@/actions/*": ["./src/actions/*"],
+      "@/types/*": ["./src/types/*"]
     }
   },
   "include": [

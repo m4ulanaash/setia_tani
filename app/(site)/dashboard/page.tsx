@@ -1,21 +1,18 @@
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/session";
 import { logoutAction } from "@/actions/auth/form-actions";
+import { requireUser } from "@/lib/auth";
 
 /**
  * Placeholder halaman dashboard — dibuat oleh Orang 1 supaya redirect
  * setelah login tidak 404. Silakan Orang 4 ganti isinya dengan UI sebenarnya.
+ *
+ * Guard login ditangani `requireUser()`: kalau belum login, otomatis
+ * diarahkan ke /login.
  */
 export default async function DashboardPage() {
-  const user = await getCurrentUser();
-
-  // Belum login → arahkan ke halaman login (dibuat Orang 4)
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await requireUser();
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col justify-center gap-6 px-6 py-16">
+    <main className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col justify-center gap-6 px-6 py-16">
       <header className="space-y-2">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary-teal">
           Dashboard

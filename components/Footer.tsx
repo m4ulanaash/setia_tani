@@ -27,9 +27,9 @@ export default function Footer() {
           <h4 className="text-[#14B8A6] text-xs font-bold uppercase tracking-widest">Navigasi</h4>
           <nav className="flex flex-col gap-3 text-sm">
             <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
-            <Link href="#produk" className="hover:text-white transition-colors">Produk Kami</Link>
-            <Link href="#tentang" className="hover:text-white transition-colors">Tentang Kami</Link>
-            <Link href="#kegiatan" className="hover:text-white transition-colors">Kegiatan Kami</Link>
+            <Link href="/#produk" className="hover:text-white transition-colors">Produk Kami</Link>
+            <Link href="/#tentang" className="hover:text-white transition-colors">Tentang Kami</Link>
+            <Link href="/#kegiatan" className="hover:text-white transition-colors">Kegiatan Kami</Link>
           </nav>
         </div>
 

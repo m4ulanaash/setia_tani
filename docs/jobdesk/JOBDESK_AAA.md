@@ -12,10 +12,10 @@ Silakan klik tautan dokumen sesuai tugas masing-masing:
 
 | No | Anggota | Peran / Spesialisasi | Fokus Pilar | File Jobdesk Mandiri | Branch Git |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| 1 | **Orang 1** | Backend & Authentication Engineer | **Authentication** *(Autentikasi)* | 📄 [ORANG_1_AUTHENTICATION.md](file:///c:/Users/m4ulanash/Documents/setia_tani/jobdesk/ORANG_1_AUTHENTICATION.md) | `feat/authentication-core` |
-| 2 | **Orang 2** | Security & Authorization Engineer | **Authorization** *(Autorisasi / RBAC)* | 📄 [ORANG_2_AUTHORIZATION.md](file:///c:/Users/m4ulanash/Documents/setia_tani/jobdesk/ORANG_2_AUTHORIZATION.md) | `feat/rbac-authorization` |
-| 3 | **Orang 3** | Audit & Accounting Specialist | **Accounting** *(Akunting / Audit Trail)* | 📄 [ORANG_3_ACCOUNTING.md](file:///c:/Users/m4ulanash/Documents/setia_tani/jobdesk/ORANG_3_ACCOUNTING.md) | `feat/audit-accounting` |
-| 4 | **Orang 4** | Frontend UI/UX & Integration Specialist | **Antarmuka & Dashboard** | 📄 [ORANG_4_FRONTEND_UI.md](file:///c:/Users/m4ulanash/Documents/setia_tani/jobdesk/ORANG_4_FRONTEND_UI.md) | `feat/ui-auth-dashboard` |
+| 1 | **Orang 1** | Backend & Authentication Engineer | **Authentication** *(Autentikasi)* | 📄 [ORANG_1_AUTHENTICATION.md](ORANG_1_AUTHENTICATION.md) | `feat/authentication-core` |
+| 2 | **Orang 2** | Security & Authorization Engineer | **Authorization** *(Autorisasi / RBAC)* | 📄 [ORANG_2_AUTHORIZATION.md](ORANG_2_AUTHORIZATION.md) | `feat/rbac-authorization` |
+| 3 | **Orang 3** | Audit & Accounting Specialist | **Accounting** *(Akunting / Audit Trail)* | 📄 [ORANG_3_ACCOUNTING.md](ORANG_3_ACCOUNTING.md) | `feat/audit-accounting` |
+| 4 | **Orang 4** | Frontend UI/UX & Integration Specialist | **Antarmuka & Dashboard** | 📄 [ORANG_4_FRONTEND_UI.md](ORANG_4_FRONTEND_UI.md) | `feat/ui-auth-dashboard` |
 
 ---
 

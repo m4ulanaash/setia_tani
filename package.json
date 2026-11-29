@@ -2,11 +2,15 @@
   "name": "setia-tani",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "db:check": "node scripts/db-check.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -18,7 +22,6 @@
     "@prisma/client": "^7.10.1",
     "@sanity/image-url": "^2.1.1",
     "@sanity/vision": "^5.24.0",
-    "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.18",
     "next": "16.2.5",
@@ -35,7 +38,6 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.2.5",
     "prisma": "^7.10.1",
