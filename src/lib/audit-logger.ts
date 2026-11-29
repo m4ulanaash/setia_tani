@@ -5,6 +5,7 @@ export type AuditAction =
   | "USER_LOGIN"
   | "USER_LOGOUT"
   | "LOGIN_FAILED"
+  | "REGISTER_SUCCESS"
   | "CREATE_PRODUCT"
   | "UPDATE_PRODUCT"
   | "DELETE_PRODUCT"

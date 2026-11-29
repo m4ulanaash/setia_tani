@@ -22,6 +22,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-logger";
 import { createSession } from "@/lib/session";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import bcrypt from "bcryptjs";
@@ -93,8 +94,14 @@ export async function loginUser(
     const passwordMatch = await bcrypt.compare(input.password, passwordToCompare);
 
     if (!user || !passwordMatch) {
-      // TODO (Orang 3): Log login gagal
-      // await createAuditLog({ action: "LOGIN_FAILED", resource: "Auth", email, ipAddress: ip, userAgent, timestamp: new Date() });
+      // Audit (Orang 3): catat percobaan login gagal.
+      await createAuditLog({
+        action: "LOGIN_FAILED",
+        resource: "Auth",
+        details: { email },
+        ipAddress: ip,
+        userAgent,
+      });
 
       console.warn(
         `[loginUser] Login gagal untuk email: ${email} | IP: ${ip} | UA: ${userAgent ?? "-"} | Sisa percobaan: ${remaining}`
@@ -120,8 +127,16 @@ export async function loginUser(
 
     await createSession(safeUser);
 
-    // TODO (Orang 3): Log login berhasil
-    // await createAuditLog({ action: "USER_LOGIN", resource: "Auth", userId: user.id, userName: user.name, email, ipAddress: ip, userAgent, timestamp: new Date() });
+    // Audit (Orang 3): catat login berhasil.
+    await createAuditLog({
+      action: "USER_LOGIN",
+      resource: "Auth",
+      userId: user.id,
+      userName: user.name,
+      details: { email },
+      ipAddress: ip,
+      userAgent,
+    });
 
     return {
       success: true,

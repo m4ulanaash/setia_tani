@@ -15,6 +15,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-logger";
 import bcrypt from "bcryptjs";
 import type { ActionResult, RegisterInput } from "@/types/auth";
 
@@ -99,8 +100,15 @@ export async function registerUser(
       select: { id: true },
     });
 
-    // TODO (Orang 3): Panggil createAuditLog di sini
-    // await createAuditLog({ action: "REGISTER_SUCCESS", resource: "Auth", userId: newUser.id, userName: sanitized.name, email: sanitized.email, timestamp: new Date() });
+    // Audit (Orang 3): catat pendaftaran berhasil.
+    // Email disimpan di `details` karena tabel AuditLog tidak punya kolom email.
+    await createAuditLog({
+      action: "REGISTER_SUCCESS",
+      resource: "Auth",
+      userId: newUser.id,
+      userName: sanitized.name,
+      details: { email: sanitized.email },
+    });
 
     return {
       success: true,

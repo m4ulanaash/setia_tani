@@ -12,18 +12,25 @@
  * try/catch ia akan ikut tertangkap dan logout gagal redirect.
  */
 
-import { deleteSession } from "@/lib/session";
+import { createAuditLog } from "@/lib/audit-logger";
+import { getCurrentUser, deleteSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/types/auth";
 
 export async function logoutUser(): Promise<ActionResult> {
   try {
-    // Hapus session cookie
-    await deleteSession();
+    // Audit (Orang 3): ambil user SEBELUM sesi dihapus, lalu catat logout.
+    const user = await getCurrentUser();
+    await createAuditLog({
+      action: "USER_LOGOUT",
+      resource: "Auth",
+      userId: user?.id ?? null,
+      userName: user?.name ?? null,
+      details: user?.email ? { email: user.email } : undefined,
+    });
 
-    // TODO (Orang 3): ambil user SEBELUM deleteSession(), lalu catat audit log:
-    // const user = await getCurrentUser();
-    // await createAuditLog({ action: "USER_LOGOUT", resource: "Auth", userId: user.id, userName: user.name, email: user.email, timestamp: new Date() });
+    // Hapus session cookie & record sesi di database.
+    await deleteSession();
   } catch (error) {
     console.error("[logoutUser] Error:", error);
     return {
