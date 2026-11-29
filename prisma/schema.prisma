@@ -21,7 +21,8 @@ model User {
   updatedAt    DateTime  @updatedAt
 
   // Relasi ke tabel Session
-  sessions     Session[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
 
   @@map("users")
 }
@@ -37,4 +38,23 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+// Tabel AuditLog - dibuat oleh Orang 3 (Audit & Accounting)
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  userName  String?
+  action    String
+  resource  String
+  details   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
