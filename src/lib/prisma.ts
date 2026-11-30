@@ -2,7 +2,7 @@
  * Singleton Prisma Client - mencegah multiple koneksi saat hot-reload di development
  * Prisma 7: menggunakan @prisma/adapter-pg untuk koneksi PostgreSQL
  */
-import { PrismaClient } from "../../node_modules/.prisma/client/index";
+import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
