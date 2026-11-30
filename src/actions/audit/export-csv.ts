@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import type { ActionResult } from "@/types/auth";
@@ -50,7 +51,6 @@ export async function exportAuditLogsCsv(
       };
     }
 
-    import type { Prisma } from "@prisma/client";
     const whereClause: Prisma.AuditLogWhereInput = {};
 
     if (params.action && params.action.trim() !== "") {

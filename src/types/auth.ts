@@ -7,12 +7,15 @@
 // User Types
 // ============================================================
 
+/** Role pengguna yang didukung sistem RBAC (Orang 2) */
+export type AppRole = "SUPER_ADMIN" | "STAFF" | "USER";
+
 /** Profil user yang aman dikembalikan ke client (tanpa passwordHash) */
 export interface SafeUser {
   id: string;
   name: string;
   email: string;
-  roleId: string;
+  roleId: AppRole;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,7 +26,7 @@ export interface SessionPayload {
   sessionId: string;
   userId: string;
   email: string;
-  roleId: string;
+  roleId: AppRole;
   /** Unix timestamp kapan session expired */
   expiresAt: number;
 }
