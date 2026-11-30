@@ -13,10 +13,21 @@ export interface ExportCsvResponse {
 }
 
 function escapeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) return '""';
-  const str =
-    typeof value === "object" ? JSON.stringify(value) : String(value);
-  return `"${str.replace(/"/g, '""')}"`;
+  if (value === null || value === undefined) {
+    return '""';
+  }
+
+  const raw =
+    typeof value === "object"
+      ? JSON.stringify(value)
+      : String(value);
+
+  // Cegah formula injection pada spreadsheet.
+  const safe = /^[\u0000-\u0020]*[=+\-@]/.test(raw)
+    ? `'${raw}`
+    : raw;
+
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export async function exportAuditLogsCsv(
@@ -39,7 +50,8 @@ export async function exportAuditLogsCsv(
       };
     }
 
-    const whereClause: Record<string, unknown> = {};
+    import type { Prisma } from "@prisma/client";
+    const whereClause: Prisma.AuditLogWhereInput = {};
 
     if (params.action && params.action.trim() !== "") {
       whereClause.action = params.action.trim();

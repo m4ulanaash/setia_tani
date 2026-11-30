@@ -9,6 +9,12 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  SUPER_ADMIN
+  STAFF
+  USER
+}
+
 // Tabel User - dibuat oleh Orang 1 (Authentication)
 // roleId akan dihubungkan ke tabel Role yang dibuat oleh Orang 2 (Authorization)
 model User {
@@ -16,7 +22,7 @@ model User {
   name         String
   email        String    @unique
   passwordHash String
-  roleId       String    @default("USER") // FK ke tabel Role milik Orang 2 (sinkronisasi diperlukan)
+  roleId       Role    @default(USER) // FK ke tabel Role milik Orang 2 (sinkronisasi diperlukan)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
