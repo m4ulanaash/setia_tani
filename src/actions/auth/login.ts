@@ -125,7 +125,7 @@ export async function loginUser(
       updatedAt: user.updatedAt,
     };
 
-    await createSession(safeUser);
+    await createSession(safeUser, input.remember === true);
 
     // Audit (Orang 3): catat login berhasil.
     await createAuditLog({
@@ -141,7 +141,7 @@ export async function loginUser(
     return {
       success: true,
       message: `Selamat datang, ${user.name}!`,
-      data: { redirectTo: "/dashboard" },
+      data: { redirectTo: "/" },
     };
   } catch (error) {
     console.error("[loginUser] Error:", error);

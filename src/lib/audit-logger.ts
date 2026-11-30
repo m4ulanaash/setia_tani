@@ -10,6 +10,10 @@ export type AuditAction =
   | "UPDATE_PRODUCT"
   | "DELETE_PRODUCT"
   | "ROLE_CHANGE"
+  | "PROFILE_UPDATE"
+  | "PASSWORD_CHANGE"
+  | "PASSWORD_RESET_REQUEST"
+  | "PASSWORD_RESET_SUCCESS"
   | (string & {});
 
 export interface CreateAuditLogInput {

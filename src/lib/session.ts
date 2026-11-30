@@ -19,6 +19,7 @@ import type { SafeUser, SessionPayload } from "@/types/auth";
 
 const SESSION_COOKIE_NAME = "setiatani_session";
 const SESSION_DURATION_SECONDS = 7 * 24 * 60 * 60; // 7 hari
+const REMEMBER_DURATION_SECONDS = 30 * 24 * 60 * 60; // 30 hari kalau "Ingat Saya"
 
 function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;
@@ -40,8 +41,12 @@ function readSessionId(payload: Record<string, unknown>): string | null {
 // ============================================================
 // Buat session baru (dipanggil setelah login berhasil)
 // ============================================================
-export async function createSession(user: SafeUser): Promise<void> {
-  const expiresAt = Math.floor(Date.now() / 1000) + SESSION_DURATION_SECONDS;
+export async function createSession(
+  user: SafeUser,
+  remember = false
+): Promise<void> {
+  const duration = remember ? REMEMBER_DURATION_SECONDS : SESSION_DURATION_SECONDS;
+  const expiresAt = Math.floor(Date.now() / 1000) + duration;
   const sessionId = randomUUID();
 
   // 1. Catat sesi aktif di database
@@ -66,7 +71,7 @@ export async function createSession(user: SafeUser): Promise<void> {
     .setProtectedHeader({ alg: "HS256" })
     .setJti(sessionId)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_DURATION_SECONDS}s`)
+    .setExpirationTime(`${duration}s`)
     .sign(getJwtSecret());
 
   // 3. Simpan ke HTTP-Only Cookie
@@ -75,7 +80,7 @@ export async function createSession(user: SafeUser): Promise<void> {
     httpOnly: true, // mencegah pencurian token lewat XSS
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: SESSION_DURATION_SECONDS,
+    maxAge: duration,
     path: "/",
   });
 }

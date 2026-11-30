@@ -27,9 +27,18 @@ export async function proxy(request: NextRequest) {
   }
 
   try {
-    await jwtVerify(token, new TextEncoder().encode(secret), {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       algorithms: ["HS256"],
     });
+
+    // Pengecekan cepat dari JWT. Halaman admin tetap memanggil
+    // requirePageRole() untuk memvalidasi role terbaru dari database.
+    if (request.nextUrl.pathname.startsWith("/admin")) {
+      if (payload.roleId !== "SUPER_ADMIN") {
+        return NextResponse.redirect(new URL("/unauthorized", request.url));
+      }
+    }
+
     return NextResponse.next();
   } catch {
     const response = NextResponse.redirect(new URL("/login", request.url));
@@ -41,6 +50,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/admin/:path*",
     "/studio/:path*",
   ],
 };

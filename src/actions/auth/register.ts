@@ -41,6 +41,10 @@ function validateRegisterInput(input: RegisterInput): {
     fieldErrors.password = "Password minimal 8 karakter.";
   }
 
+  if (input.password !== input.confirmPassword) {
+    fieldErrors.confirmPassword = "Konfirmasi password tidak cocok.";
+  }
+
   return {
     valid: Object.keys(fieldErrors).length === 0,
     fieldErrors,
@@ -58,6 +62,7 @@ export async function registerUser(
     name: input.name?.trim() ?? "",
     email: input.email?.toLowerCase().trim() ?? "",
     password: input.password ?? "",
+    confirmPassword: input.confirmPassword ?? "",
   };
 
   // 2. Validasi

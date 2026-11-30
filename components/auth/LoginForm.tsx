@@ -40,12 +40,20 @@ export default function LoginForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="password"
-          className="text-sm font-semibold text-neutral-700"
-        >
-          Password
-        </label>
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="password"
+            className="text-sm font-semibold text-neutral-700"
+          >
+            Password
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-semibold text-primary-teal hover:underline"
+          >
+            Lupa password?
+          </Link>
+        </div>
         <input
           id="password"
           name="password"
@@ -59,6 +67,15 @@ export default function LoginForm() {
           <p className="text-xs text-red-600">{state.fieldErrors.password}</p>
         )}
       </div>
+
+      <label className="flex items-center gap-2 text-sm text-neutral-600">
+        <input
+          type="checkbox"
+          name="remember"
+          className="h-4 w-4 rounded border-neutral-300 text-primary-teal accent-[#006767]"
+        />
+        Ingat saya selama 30 hari
+      </label>
 
       {state && !state.success && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
