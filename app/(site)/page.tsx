@@ -17,10 +17,14 @@ const ARTICLE_QUERY = `*[_type == "article"] | order(_createdAt desc) {
 }`;
 
 export default async function Home() {
-  const [products, articles] = await Promise.all([
+  // Sanity is an external service, so a temporary network outage should not
+  // prevent the rest of the landing page from rendering.
+  const [productsResult, articlesResult] = await Promise.allSettled([
     client.fetch<ProductItem[]>(PRODUCT_QUERY),
     client.fetch<ArticleItem[]>(ARTICLE_QUERY),
   ]);
+  const products = productsResult.status === "fulfilled" ? productsResult.value : [];
+  const articles = articlesResult.status === "fulfilled" ? articlesResult.value : [];
 
   return (
     <main className="flex flex-col items-center w-full overflow-x-hidden">
