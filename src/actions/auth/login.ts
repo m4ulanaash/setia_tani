@@ -95,13 +95,20 @@ export async function loginUser(
 
     if (!user || !passwordMatch) {
       // Audit (Orang 3): catat percobaan login gagal.
-      await createAuditLog({
-        action: "LOGIN_FAILED",
-        resource: "Auth",
-        details: { email },
-        ipAddress: ip,
-        userAgent,
-      });
+      try {
+        await createAuditLog({
+          action: "LOGIN_FAILED",
+          resource: "Auth",
+          details: { email },
+          ipAddress: ip,
+          userAgent,
+        });
+      } catch (auditError) {
+        console.error(
+          "[loginUser] Failed to record LOGIN_FAILED:",
+          auditError
+        );
+      }
 
       console.warn(
         `[loginUser] Login gagal untuk email: ${email} | IP: ${ip} | UA: ${userAgent ?? "-"} | Sisa percobaan: ${remaining}`
@@ -128,15 +135,22 @@ export async function loginUser(
     await createSession(safeUser, input.remember === true);
 
     // Audit (Orang 3): catat login berhasil.
-    await createAuditLog({
-      action: "USER_LOGIN",
-      resource: "Auth",
-      userId: user.id,
-      userName: user.name,
-      details: { email },
-      ipAddress: ip,
-      userAgent,
-    });
+    try {
+      await createAuditLog({
+        action: "USER_LOGIN",
+        resource: "Auth",
+        userId: user.id,
+        userName: user.name,
+        details: { email },
+        ipAddress: ip,
+        userAgent,
+      });
+    } catch (auditError) {
+      console.error(
+        "[loginUser] Failed to record USER_LOGIN:",
+        auditError
+      );
+    }
 
     return {
       success: true,
