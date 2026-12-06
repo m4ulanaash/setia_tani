@@ -1,20 +1,18 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-
 import {
   requirePermission,
   AuthenticationRequiredError,
   AuthorizationDeniedError,
 } from "@/lib/auth-guards";
 
-import {
-  isAppRole,
-} from "@/lib/permissions";
+import { isAppRole } from "@/lib/permissions";
 
-import {
-  createAuditLog,
-} from "@/lib/audit-logger";
+import { Prisma } from "@prisma/client";
+import { headers } from "next/headers";
+import { createAuditLog } from "@/lib/audit-logger";
+import { getCurrentUser } from "@/lib/session";
 
 type UpdateRoleResult = {
   success: boolean;
@@ -26,15 +24,13 @@ export async function updateUserRole(
   targetUserId: string,
   newRole: string
 ): Promise<UpdateRoleResult> {
-
   try {
-    // 1. Pastikan pengguna terautentikasi
-    // dan memiliki permission perubahan role.
+    // 1. Pastikan actor memiliki permission.
     const actor = await requirePermission(
       "CAN_CHANGE_USER_ROLE"
     );
 
-    // 2. Validasi ID target.
+    // 2. Validasi input.
     if (
       typeof targetUserId !== "string" ||
       targetUserId.trim().length === 0
@@ -46,7 +42,8 @@ export async function updateUserRole(
       };
     }
 
-    // 3. Validasi role baru.
+    const normalizedId = targetUserId.trim();
+
     if (!isAppRole(newRole)) {
       return {
         success: false,
@@ -55,8 +52,8 @@ export async function updateUserRole(
       };
     }
 
-    // 4. Cegah pengguna mengubah role sendiri.
-    if (actor.id === targetUserId) {
+    // 3. Cegah perubahan role sendiri.
+    if (actor.id === normalizedId) {
       return {
         success: false,
         code: 403,
@@ -64,15 +61,27 @@ export async function updateUserRole(
       };
     }
 
-    // 5. Perubahan database dilakukan dalam transaksi.
+    // 4. Ambil metadata request untuk audit.
+    const headerList = await headers();
+
+    const forwardedFor = headerList.get("x-forwarded-for");
+
+    const ipAddress =
+      forwardedFor?.split(",")[0]?.trim() ||
+      headerList.get("x-real-ip") ||
+      null;
+
+    const userAgent =
+      headerList.get("user-agent") || null;
+
+    // 5. Perubahan role dan audit berada dalam
+    // satu transaksi database.
     const result = await prisma.$transaction(
       async (tx) => {
-
         const target = await tx.user.findUnique({
           where: {
-            id: targetUserId,
+            id: normalizedId,
           },
-
           select: {
             id: true,
             name: true,
@@ -93,13 +102,11 @@ export async function updateUserRole(
           };
         }
 
-        // 6. Jangan sampai sistem kehilangan
-        // seluruh administrator.
+        // 6. Lindungi SUPER_ADMIN terakhir.
         if (
           target.roleId === "SUPER_ADMIN" &&
           newRole !== "SUPER_ADMIN"
         ) {
-
           const adminCount = await tx.user.count({
             where: {
               roleId: "SUPER_ADMIN",
@@ -113,32 +120,52 @@ export async function updateUserRole(
           }
         }
 
-        // 7. Update role pengguna.
+        // 7. Ubah role.
         const updatedUser = await tx.user.update({
           where: {
-            id: targetUserId,
+            id: normalizedId,
           },
-
           data: {
             roleId: newRole,
           },
-
           select: {
             id: true,
             roleId: true,
           },
         });
 
+        // 8. Audit dicatat dalam transaksi yang sama.
+        await tx.auditLog.create({
+          data: {
+            userId: actor.id,
+            userName: actor.name ?? actor.email,
+
+            action: "ROLE_CHANGE",
+            resource: "User",
+
+            details: {
+              targetUserId: updatedUser.id,
+              targetEmail: target.email,
+              oldRole: target.roleId,
+              newRole: updatedUser.roleId,
+            },
+
+            ipAddress,
+            userAgent,
+          },
+        });
+
         return {
           status: "SUCCESS" as const,
-          oldRole: target.roleId,
-          newRole: updatedUser.roleId,
-          targetUserId: target.id,
         };
+      },
+      {
+        isolationLevel:
+          Prisma.TransactionIsolationLevel.Serializable,
       }
     );
 
-    // 8. Penanganan hasil transaksi.
+    // 9. Evaluasi hasil transaksi.
     if (result.status === "NOT_FOUND") {
       return {
         success: false,
@@ -159,44 +186,8 @@ export async function updateUserRole(
       return {
         success: false,
         code: 403,
-        message: "Role SUPER_ADMIN terakhir tidak dapat dihapus.",
-      };
-    }
-
-    // 9. Catat audit log setelah perubahan berhasil.
-    const actorName =
-      "name" in actor &&
-      typeof actor.name === "string"
-        ? actor.name
-        : actor.email;
-
-    try {
-      await createAuditLog({
-        userId: actor.id,
-        userName: actorName,
-
-        action: "ROLE_CHANGE",
-        resource: "User",
-
-        details: {
-          targetUserId: result.targetUserId,
-          oldRole: result.oldRole,
-          newRole: result.newRole,
-        },
-      });
-
-    } catch (auditError) {
-
-      console.error(
-        "Gagal mencatat audit perubahan role:",
-        auditError
-      );
-
-      return {
-        success: false,
-        code: 500,
         message:
-          "Role sudah diperbarui, tetapi pencatatan audit gagal. Hubungi administrator.",
+          "Role SUPER_ADMIN terakhir tidak dapat diturunkan.",
       };
     }
 
@@ -205,22 +196,50 @@ export async function updateUserRole(
       code: 200,
       message: "Role pengguna berhasil diperbarui.",
     };
-
   } catch (error) {
-
+    // Konflik transaksi karena perubahan bersamaan.
     if (
-      error instanceof AuthenticationRequiredError
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
     ) {
+      return {
+        success: false,
+        code: 409,
+        message:
+          "Terjadi perubahan data secara bersamaan. Silakan coba kembali.",
+      };
+    }
+
+    if (error instanceof AuthenticationRequiredError) {
       return {
         success: false,
         code: 401,
         message: "Silakan login terlebih dahulu.",
       };
     }
+    
+    if (error instanceof AuthorizationDeniedError) {
+      try {
+        const deniedUser = await getCurrentUser();
 
-    if (
-      error instanceof AuthorizationDeniedError
-    ) {
+        await createAuditLog({
+          userId: deniedUser?.id ?? null,
+          userName: deniedUser?.name ?? null,
+          action: "ACCESS_DENIED",
+          resource: "User",
+          details: {
+            attemptedAction: "CHANGE_USER_ROLE",
+            targetUserId,
+            reason: "INSUFFICIENT_PERMISSION",
+          },
+        });
+      } catch (auditError) {
+        console.error(
+          "[updateUserRole] Failed to record ACCESS_DENIED:",
+          auditError
+        );
+      }
+
       return {
         success: false,
         code: 403,
@@ -228,10 +247,7 @@ export async function updateUserRole(
       };
     }
 
-    console.error(
-      "Update user role error:",
-      error
-    );
+    console.error("[updateUserRole] Error:", error);
 
     return {
       success: false,
