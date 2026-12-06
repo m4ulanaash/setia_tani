@@ -2,7 +2,12 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import {
+  requirePermission,
+  AuthenticationRequiredError,
+  AuthorizationDeniedError,
+} from "@/lib/auth-guards";
+
 import type { ActionResult } from "@/types/auth";
 
 export interface GetAuditLogsParams {
@@ -11,7 +16,7 @@ export interface GetAuditLogsParams {
   startDate?: string | Date;
   endDate?: string | Date;
   action?: string;
-  search?: string; // pencarian berdasarkan nama user atau resource
+  search?: string;
 }
 
 export interface AuditLogItem {
@@ -37,86 +42,224 @@ export interface GetAuditLogsResponse {
 }
 
 /**
- * Server Action untuk mengambil daftar Audit Log dengan filter & pagination.
- * Proteksi: Hanya dapat diakses oleh user dengan role SUPER_ADMIN.
+ * Mengubah tanggal kalender menjadi batas waktu WIB.
+ *
+ * startDate: 00.00 WIB pada tanggal tersebut.
+ * endDate: 00.00 WIB pada hari berikutnya (exclusive).
  */
+function getJakartaBoundary(
+  value: string | Date,
+  isEnd: boolean
+): Date | null {
+  let dateString: string;
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return null;
+    }
+
+    dateString = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(value);
+  } else {
+    dateString = value.trim();
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(
+    dateString
+  );
+
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const check = new Date(
+    Date.UTC(year, month - 1, day)
+  );
+
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const nextDay = isEnd ? day + 1 : day;
+
+  // WIB = UTC+7.
+  const timestamp =
+    Date.UTC(year, month - 1, nextDay) -
+    7 * 60 * 60 * 1000;
+
+  return new Date(timestamp);
+}
+
 export async function getAuditLogs(
   params: GetAuditLogsParams = {}
 ): Promise<ActionResult<GetAuditLogsResponse>> {
   try {
-    // 1. Verifikasi sesi & proteksi akses khusus SUPER_ADMIN
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
+    // 1. Authentication dan authorization.
+    await requirePermission("CAN_VIEW_AUDIT_LOG");
+  } catch (error) {
+    if (error instanceof AuthenticationRequiredError) {
       return {
         success: false,
-        message: "Akses ditolak: Silakan login terlebih dahulu.",
+        message: "Silakan login terlebih dahulu.",
       };
     }
 
-    if (currentUser.roleId !== "SUPER_ADMIN") {
+    if (error instanceof AuthorizationDeniedError) {
       return {
         success: false,
-        message:
-          "Akses ditolak: Hanya SUPER_ADMIN yang diizinkan melihat audit log.",
+        message: "Anda tidak memiliki izin melihat audit log.",
       };
     }
 
-    // 2. Pengaturan Pagination
-    const currentPage = Math.max(1, Number(params.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(params.limit) || 20));
+    console.error("[getAuditLogs] Authorization error:", error);
+
+    return {
+      success: false,
+      message: "Gagal memverifikasi hak akses.",
+    };
+  }
+
+  try {
+    // 2. Pagination.
+    const requestedPage = Number(params.page ?? 1);
+    const requestedLimit = Number(params.limit ?? 20);
+
+    const currentPage =
+      Number.isSafeInteger(requestedPage) &&
+      requestedPage > 0
+        ? Math.min(requestedPage, 1_000_000)
+        : 1;
+
+    const limit =
+      Number.isSafeInteger(requestedLimit)
+        ? Math.min(100, Math.max(1, requestedLimit))
+        : 20;
+
     const skip = (currentPage - 1) * limit;
 
     // 3. Penyusunan Filter Dinamis
     const whereClause: Prisma.AuditLogWhereInput = {};
 
-    if (params.action && params.action.trim() !== "") {
+    if (params.action?.trim()) {
       whereClause.action = params.action.trim();
     }
 
-    if (params.startDate || params.endDate) {
-      const createdAtFilter: { gte?: Date; lte?: Date } = {};
+    // 4. Filter tanggal.
+    if (params.startDate) {
+      const start = getJakartaBoundary(
+        params.startDate,
+        false
+      );
 
-      if (params.startDate) {
-        const start = new Date(params.startDate);
-        if (!Number.isNaN(start.getTime())) {
-          start.setHours(0, 0, 0, 0);
-          createdAtFilter.gte = start;
-        }
+      if (!start) {
+        return {
+          success: false,
+          message: "Format tanggal mulai tidak valid. Gunakan YYYY-MM-DD.",
+        };
       }
 
-      if (params.endDate) {
-        const end = new Date(params.endDate);
-        if (!Number.isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          createdAtFilter.lte = end;
-        }
-      }
-
-      if (Object.keys(createdAtFilter).length > 0) {
-        whereClause.createdAt = createdAtFilter;
-      }
+      whereClause.createdAt = {
+        ...(
+          typeof whereClause.createdAt === "object" &&
+          whereClause.createdAt !== null
+            ? whereClause.createdAt
+            : {}
+        ),
+        gte: start,
+      };
     }
 
-    if (params.search && params.search.trim() !== "") {
-      const keyword = params.search.trim();
+    if (params.endDate) {
+      const end = getJakartaBoundary(
+        params.endDate,
+        true
+      );
+
+      if (!end) {
+        return {
+          success: false,
+          message: "Format tanggal akhir tidak valid. Gunakan YYYY-MM-DD.",
+        };
+      }
+
+      const existingDateFilter =
+        whereClause.createdAt as
+          | Prisma.DateTimeFilter
+          | undefined;
+
+      whereClause.createdAt = {
+        ...existingDateFilter,
+        lt: end,
+      };
+    }
+
+    const dateFilter = whereClause.createdAt as
+      | Prisma.DateTimeFilter
+      | undefined;
+
+    if (
+      dateFilter?.gte &&
+      dateFilter.lt &&
+      dateFilter.gte >= dateFilter.lt
+    ) {
+      return {
+        success: false,
+        message: "Tanggal mulai tidak boleh melewati tanggal akhir.",
+      };
+    }
+
+    // 5. Pencarian.
+    if (params.search?.trim()) {
+      const keyword = params.search.trim().slice(0, 100);
+
       whereClause.OR = [
-        { userName: { contains: keyword, mode: "insensitive" } },
-        { resource: { contains: keyword, mode: "insensitive" } },
+        {
+          userName: {
+            contains: keyword,
+            mode: "insensitive",
+          },
+        },
+        {
+          resource: {
+            contains: keyword,
+            mode: "insensitive",
+          },
+        },
       ];
     }
 
-    // 4. Query total data & data halaman aktif secara paralel
+    // 6. Query.
     const [totalCount, logs] = await Promise.all([
-      prisma.auditLog.count({ where: whereClause }),
+      prisma.auditLog.count({
+        where: whereClause,
+      }),
+
       prisma.auditLog.findMany({
         where: whereClause,
-        orderBy: { createdAt: "desc" },
+        orderBy: {
+          createdAt: "desc",
+        },
         skip,
         take: limit,
       }),
     ]);
 
-    const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+    const totalPages = Math.max(
+      1,
+      Math.ceil(totalCount / limit)
+    );
 
     return {
       success: true,
@@ -133,6 +276,7 @@ export async function getAuditLogs(
     };
   } catch (error) {
     console.error("[getAuditLogs] Error:", error);
+
     return {
       success: false,
       message: "Terjadi kesalahan saat mengambil data audit log.",

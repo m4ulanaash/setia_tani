@@ -4,7 +4,6 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import type { ActionResult } from "@/types/auth";
-import type { Prisma } from "@prisma/client";
 
 export interface GetAuditLogsParams {
   page?: number;

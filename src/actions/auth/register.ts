@@ -18,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-logger";
 import bcrypt from "bcryptjs";
 import type { ActionResult, RegisterInput } from "@/types/auth";
+import { Prisma } from "@prisma/client";
 
 // ============================================================
 // Validasi Input
@@ -43,6 +44,21 @@ function validateRegisterInput(input: RegisterInput): {
 
   if (input.password !== input.confirmPassword) {
     fieldErrors.confirmPassword = "Konfirmasi password tidak cocok.";
+  }
+
+  if (
+    input.password &&
+    Buffer.byteLength(input.password, "utf8") > 72
+  ) {
+    fieldErrors.password = "Password maksimal 72 byte.";
+  }
+
+  if (input.name && input.name.length > 100) {
+    fieldErrors.name = "Nama maksimal 100 karakter.";
+  }
+
+  if (input.email && input.email.length > 254) {
+    fieldErrors.email = "Email maksimal 254 karakter.";
   }
 
   return {
@@ -107,13 +123,22 @@ export async function registerUser(
 
     // Audit (Orang 3): catat pendaftaran berhasil.
     // Email disimpan di `details` karena tabel AuditLog tidak punya kolom email.
-    await createAuditLog({
-      action: "REGISTER_SUCCESS",
-      resource: "Auth",
-      userId: newUser.id,
-      userName: sanitized.name,
-      details: { email: sanitized.email },
-    });
+    try {
+      await createAuditLog({
+        action: "REGISTER_SUCCESS",
+        resource: "Auth",
+        userId: newUser.id,
+        userName: sanitized.name,
+        details: {
+          email: sanitized.email,
+        },
+      });
+    } catch (auditError) {
+      console.error(
+        "[registerUser] Failed to record REGISTER_SUCCESS:",
+        auditError
+      );
+    }
 
     return {
       success: true,

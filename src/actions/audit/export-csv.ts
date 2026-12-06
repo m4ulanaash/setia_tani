@@ -2,17 +2,37 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+
+import {
+  requirePermission,
+  AuthenticationRequiredError,
+  AuthorizationDeniedError,
+} from "@/lib/auth-guards";
+
+import {
+  createAuditLog,
+} from "@/lib/audit-logger";
+
 import type { ActionResult } from "@/types/auth";
-import type { AuditLogItem, GetAuditLogsParams } from "./get-logs";
+
+import type {
+  AuditLogItem,
+  GetAuditLogsParams,
+} from "./get-logs";
+
+const MAX_EXPORT = 50_000;
 
 export interface ExportCsvResponse {
   filename: string;
   mimeType: string;
   csvContent: string;
   totalExported: number;
+  truncated: boolean;
 }
 
+/**
+ * Melindungi CSV dari Formula Injection.
+ */
 function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) {
     return '""';
@@ -23,77 +43,199 @@ function escapeCsvCell(value: unknown): string {
       ? JSON.stringify(value)
       : String(value);
 
-  // Cegah formula injection pada spreadsheet.
-  const safe = /^[\u0000-\u0020]*[=+\-@]/.test(raw)
+  // Formula Injection protection.
+  const safe = /^[\s]*[=+\-@]/u.test(raw)
     ? `'${raw}`
     : raw;
 
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+function getJakartaBoundary(
+  value: string | Date,
+  isEnd: boolean
+): Date | null {
+  let dateString: string;
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return null;
+    }
+
+    dateString = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(value);
+  } else {
+    dateString = value.trim();
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(
+    dateString
+  );
+
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const check = new Date(
+    Date.UTC(year, month - 1, day)
+  );
+
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const nextDay = isEnd ? day + 1 : day;
+
+  return new Date(
+    Date.UTC(year, month - 1, nextDay) -
+      7 * 60 * 60 * 1000
+  );
+}
+
 export async function exportAuditLogsCsv(
   params: Omit<GetAuditLogsParams, "page" | "limit"> = {}
 ): Promise<ActionResult<ExportCsvResponse>> {
+
+  // 1. Authorization.
+  let actor;
+
   try {
-    const currentUser = await getCurrentUser();
-    if (!currentUser) {
+    actor = await requirePermission(
+      "CAN_VIEW_AUDIT_LOG"
+    );
+  } catch (error) {
+    if (error instanceof AuthenticationRequiredError) {
       return {
         success: false,
-        message: "Akses ditolak: Silakan login terlebih dahulu.",
+        message: "Silakan login terlebih dahulu.",
       };
     }
 
-    if (currentUser.roleId !== "SUPER_ADMIN") {
+    if (error instanceof AuthorizationDeniedError) {
       return {
         success: false,
-        message:
-          "Akses ditolak: Hanya SUPER_ADMIN yang diizinkan mengekspor laporan audit.",
+        message: "Anda tidak memiliki izin mengekspor audit log.",
       };
     }
 
+    return {
+      success: false,
+      message: "Gagal memverifikasi hak akses.",
+    };
+  }
+
+  try {
+    // 2. Filter.
     const whereClause: Prisma.AuditLogWhereInput = {};
 
-    if (params.action && params.action.trim() !== "") {
+    if (params.action?.trim()) {
       whereClause.action = params.action.trim();
     }
 
-    if (params.startDate || params.endDate) {
-      const createdAtFilter: { gte?: Date; lte?: Date } = {};
+    if (params.startDate) {
+      const start = getJakartaBoundary(
+        params.startDate,
+        false
+      );
 
-      if (params.startDate) {
-        const start = new Date(params.startDate);
-        if (!Number.isNaN(start.getTime())) {
-          start.setHours(0, 0, 0, 0);
-          createdAtFilter.gte = start;
-        }
+      if (!start) {
+        return {
+          success: false,
+          message: "Tanggal mulai tidak valid.",
+        };
       }
 
-      if (params.endDate) {
-        const end = new Date(params.endDate);
-        if (!Number.isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          createdAtFilter.lte = end;
-        }
-      }
-
-      if (Object.keys(createdAtFilter).length > 0) {
-        whereClause.createdAt = createdAtFilter;
-      }
+      whereClause.createdAt = {
+        gte: start,
+      };
     }
 
-    if (params.search && params.search.trim() !== "") {
-      const keyword = params.search.trim();
+    if (params.endDate) {
+      const end = getJakartaBoundary(
+        params.endDate,
+        true
+      );
+
+      if (!end) {
+        return {
+          success: false,
+          message: "Tanggal akhir tidak valid.",
+        };
+      }
+
+      const existingDateFilter =
+        whereClause.createdAt as
+          | Prisma.DateTimeFilter
+          | undefined;
+
+      whereClause.createdAt = {
+        ...existingDateFilter,
+        lt: end,
+      };
+    }
+
+    const dateFilter = whereClause.createdAt as
+      | Prisma.DateTimeFilter
+      | undefined;
+
+    if (
+      dateFilter?.gte &&
+      dateFilter.lt &&
+      dateFilter.gte >= dateFilter.lt
+    ) {
+      return {
+        success: false,
+        message: "Tanggal mulai tidak boleh melewati tanggal akhir.",
+      };
+    }
+
+    if (params.search?.trim()) {
+      const keyword = params.search.trim().slice(0, 100);
+
       whereClause.OR = [
-        { userName: { contains: keyword, mode: "insensitive" } },
-        { resource: { contains: keyword, mode: "insensitive" } },
+        {
+          userName: {
+            contains: keyword,
+            mode: "insensitive",
+          },
+        },
+        {
+          resource: {
+            contains: keyword,
+            mode: "insensitive",
+          },
+        },
       ];
     }
 
-    const logs: AuditLogItem[] = await prisma.auditLog.findMany({
+    // 3. Ambil maksimal MAX_EXPORT + 1 untuk mengetahui
+    // apakah masih ada data yang belum diekspor.
+    const rawLogs = await prisma.auditLog.findMany({
       where: whereClause,
-      orderBy: { createdAt: "desc" },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: MAX_EXPORT + 1,
     });
 
+    const truncated = rawLogs.length > MAX_EXPORT;
+
+    const logs: AuditLogItem[] = rawLogs
+      .slice(0, MAX_EXPORT);
+
+    // 4. Header CSV.
     const headers = [
       "ID",
       "Timestamp (ISO)",
@@ -106,7 +248,8 @@ export async function exportAuditLogsCsv(
       "User Agent",
     ];
 
-    const rows: string[][] = logs.map((log: AuditLogItem) => [
+    // 5. Konversi data.
+    const rows = logs.map((log) => [
       escapeCsvCell(log.id),
       escapeCsvCell(log.createdAt.toISOString()),
       escapeCsvCell(log.userId),
@@ -122,27 +265,57 @@ export async function exportAuditLogsCsv(
       "\uFEFF" +
       [
         headers.map(escapeCsvCell).join(","),
-        ...rows.map((r: string[]) => r.join(",")),
-      ].join("\n");
+        ...rows.map((row) => row.join(",")),
+      ].join("\r\n");
 
-    const today = new Date().toISOString().slice(0, 10);
+    // 6. Nama file berdasarkan tanggal WIB.
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+    }).format(new Date());
+
     const filename = `audit-log-export-${today}.csv`;
+
+    // 7. Catat aktivitas ekspor.
+    // Pastikan AUDIT_EXPORT ditambahkan ke daftar action
+    // yang didukung oleh audit-logger.ts.
+    await createAuditLog({
+      userId: actor.id,
+      userName: actor.name ?? actor.email,
+      action: "AUDIT_EXPORT",
+      resource: "AuditLog",
+      details: {
+        totalExported: logs.length,
+        truncated,
+        filters: {
+          action: params.action ?? null,
+          startDate: params.startDate ?? null,
+          endDate: params.endDate ?? null,
+          search: params.search ?? null,
+        },
+      },
+    });
 
     return {
       success: true,
-      message: "Laporan CSV audit log berhasil dibuat.",
+      message: truncated
+        ? `Berhasil mengekspor ${logs.length} data. Ekspor dibatasi maksimal ${MAX_EXPORT} record.`
+        : "Laporan CSV audit log berhasil dibuat.",
       data: {
         filename,
         mimeType: "text/csv;charset=utf-8;",
         csvContent,
         totalExported: logs.length,
+        truncated,
       },
     };
+
   } catch (error) {
     console.error("[exportAuditLogsCsv] Error:", error);
+
     return {
       success: false,
-      message: "Terjadi kesalahan saat mengekspor data audit log ke CSV.",
+      message:
+        "Terjadi kesalahan saat mengekspor audit log.",
     };
   }
 }

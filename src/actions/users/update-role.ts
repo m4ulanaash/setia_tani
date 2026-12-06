@@ -217,7 +217,7 @@ export async function updateUserRole(
         message: "Silakan login terlebih dahulu.",
       };
     }
-
+    
     if (error instanceof AuthorizationDeniedError) {
       try {
         const deniedUser = await getCurrentUser();
