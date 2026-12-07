@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { decryptText } from "@/lib/crypto";
 import UserTable from "@/components/admin/UserTable";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default async function AdminUsersPage() {
 
   const formatted = users.map((user) => ({
     id: user.id,
-    name: user.name,
+    name: decryptText(user.name),
     email: user.email,
     role: user.roleId,
     createdAt: new Intl.DateTimeFormat("id-ID", {

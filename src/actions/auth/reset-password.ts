@@ -8,6 +8,7 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-logger";
+import { decryptText } from "@/lib/crypto";
 import type { ActionResult } from "@/types/auth";
 
 export interface ResetPasswordInput {
@@ -77,7 +78,7 @@ export async function resetPassword(
 
     await createAuditLog({
       userId: resetToken.user.id,
-      userName: resetToken.user.name,
+      userName: decryptText(resetToken.user.name),
       action: "PASSWORD_RESET_SUCCESS",
       resource: "Auth",
       details: { email: resetToken.user.email },

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { prisma } from "./prisma";
+import { encryptJson, encryptNullable } from "./crypto";
 
 export type AuditAction =
   | "USER_LOGIN"
@@ -14,6 +15,9 @@ export type AuditAction =
   | "PASSWORD_CHANGE"
   | "PASSWORD_RESET_REQUEST"
   | "PASSWORD_RESET_SUCCESS"
+  | "AUDIT_EXPORT"
+  | "DIGITAL_SIGNATURE_SIGN"
+  | "DIGITAL_SIGNATURE_VERIFY"
   | (string & {});
 
 export interface CreateAuditLogInput {
@@ -58,15 +62,16 @@ export async function createAuditLog(data: CreateAuditLogInput): Promise<void> {
       }
     }
 
+    // Data at rest: enkripsi kolom sensitif (ipAddress, userAgent, details) dengan AES-256-GCM
     await prisma.auditLog.create({
       data: {
         userId: data.userId ?? null,
         userName: data.userName ?? null,
         action: data.action,
         resource: data.resource,
-        details: (data.details as AuditDetailsJson) ?? undefined,
-        ipAddress: resolvedIp,
-        userAgent: resolvedUserAgent,
+        details: (encryptJson(data.details) as AuditDetailsJson) ?? undefined,
+        ipAddress: encryptNullable(resolvedIp),
+        userAgent: encryptNullable(resolvedUserAgent),
       },
     });
   } catch (error) {

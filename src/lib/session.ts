@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
+import { decryptText } from "@/lib/crypto";
 import type { SafeUser, SessionPayload } from "@/types/auth";
 
 const SESSION_COOKIE_NAME = "setiatani_session";
@@ -146,7 +147,12 @@ export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
     },
   });
 
-  return user;
+  if (!user) return null;
+
+  return {
+    ...user,
+    name: decryptText(user.name),
+  };
 });
 
 // ============================================================

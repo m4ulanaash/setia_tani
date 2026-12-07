@@ -16,6 +16,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-logger";
+import { encryptText } from "@/lib/crypto";
 import bcrypt from "bcryptjs";
 import type { ActionResult, RegisterInput } from "@/types/auth";
 import { Prisma } from "@prisma/client";
@@ -111,9 +112,10 @@ export async function registerUser(
 
     // 5. Simpan ke database
     // roleId default "USER" — Orang 2 akan sinkronisasi enum ini
+    // Data at rest: nama lengkap dienkripsi AES-256-GCM sebelum disimpan ke DB
     const newUser = await prisma.user.create({
       data: {
-        name: sanitized.name,
+        name: encryptText(sanitized.name),
         email: sanitized.email,
         passwordHash,
         roleId: "USER",

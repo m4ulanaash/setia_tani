@@ -12,6 +12,7 @@ import { isAppRole } from "@/lib/permissions";
 import { Prisma } from "@prisma/client";
 import { headers } from "next/headers";
 import { createAuditLog } from "@/lib/audit-logger";
+import { encryptJson, encryptNullable } from "@/lib/crypto";
 import { getCurrentUser } from "@/lib/session";
 
 type UpdateRoleResult = {
@@ -134,7 +135,7 @@ export async function updateUserRole(
           },
         });
 
-        // 8. Audit dicatat dalam transaksi yang sama.
+        // 8. Audit dicatat dalam transaksi yang sama (dienkripsi AES-256-GCM at rest).
         await tx.auditLog.create({
           data: {
             userId: actor.id,
@@ -143,15 +144,15 @@ export async function updateUserRole(
             action: "ROLE_CHANGE",
             resource: "User",
 
-            details: {
+            details: encryptJson({
               targetUserId: updatedUser.id,
               targetEmail: target.email,
               oldRole: target.roleId,
               newRole: updatedUser.roleId,
-            },
+            }),
 
-            ipAddress,
-            userAgent,
+            ipAddress: encryptNullable(ipAddress),
+            userAgent: encryptNullable(userAgent),
           },
         });
 

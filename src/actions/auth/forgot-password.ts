@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-logger";
+import { decryptText } from "@/lib/crypto";
 import type { ActionResult } from "@/types/auth";
 
 const RESET_TOKEN_DURATION_MS = 60 * 60 * 1000; // 1 jam
@@ -62,7 +63,7 @@ export async function requestPasswordReset(
 
     await createAuditLog({
       userId: user.id,
-      userName: user.name,
+      userName: decryptText(user.name),
       action: "PASSWORD_RESET_REQUEST",
       resource: "Auth",
       details: { email },

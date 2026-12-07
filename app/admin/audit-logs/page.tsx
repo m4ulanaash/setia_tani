@@ -26,6 +26,9 @@ const ACTION_STYLE: Record<string, string> = {
   PASSWORD_CHANGE: "bg-amber-100 text-amber-700",
   PASSWORD_RESET_REQUEST: "bg-amber-100 text-amber-700",
   PASSWORD_RESET_SUCCESS: "bg-emerald-100 text-emerald-700",
+  AUDIT_EXPORT: "bg-teal-100 text-teal-800",
+  DIGITAL_SIGNATURE_SIGN: "bg-indigo-100 text-indigo-700",
+  DIGITAL_SIGNATURE_VERIFY: "bg-cyan-100 text-cyan-800",
 };
 
 export default async function AdminAuditLogsPage({

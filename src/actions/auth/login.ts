@@ -24,6 +24,7 @@
 import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-logger";
 import { createSession } from "@/lib/session";
+import { decryptText } from "@/lib/crypto";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
@@ -123,9 +124,10 @@ export async function loginUser(
     resetRateLimit(rateLimitKey);
 
     // 6. Buat session JWT dan simpan ke HTTP-Only Cookie
+    const displayName = decryptText(user.name);
     const safeUser = {
       id: user.id,
-      name: user.name,
+      name: displayName,
       email: user.email,
       roleId: user.roleId,
       createdAt: user.createdAt,
@@ -140,7 +142,7 @@ export async function loginUser(
         action: "USER_LOGIN",
         resource: "Auth",
         userId: user.id,
-        userName: user.name,
+        userName: displayName,
         details: { email },
         ipAddress: ip,
         userAgent,
@@ -154,7 +156,7 @@ export async function loginUser(
 
     return {
       success: true,
-      message: `Selamat datang, ${user.name}!`,
+      message: `Selamat datang, ${displayName}!`,
       data: { redirectTo: "/" },
     };
   } catch (error) {

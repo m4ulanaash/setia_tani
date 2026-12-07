@@ -7,10 +7,12 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:https": "next dev --experimental-https --experimental-https-key ./certificates/localhost-key.pem --experimental-https-cert ./certificates/localhost.pem",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "keys:generate": "node scripts/generate-keys.mjs",
     "db:check": "node scripts/db-check.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

@@ -2,6 +2,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { decryptJson, decryptNullable } from "@/lib/crypto";
 import { getCurrentUser } from "@/lib/session";
 import type { ActionResult } from "@/types/auth";
 
@@ -116,13 +117,20 @@ export async function getAuditLogs(
       }),
     ]);
 
+    const decryptedLogs: AuditLogItem[] = logs.map((log) => ({
+      ...log,
+      details: decryptJson(log.details),
+      ipAddress: decryptNullable(log.ipAddress),
+      userAgent: decryptNullable(log.userAgent),
+    }));
+
     const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
     return {
       success: true,
       message: "Data audit log berhasil diambil.",
       data: {
-        logs,
+        logs: decryptedLogs,
         meta: {
           totalCount,
           currentPage,

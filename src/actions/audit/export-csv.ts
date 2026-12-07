@@ -2,6 +2,8 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { decryptJson, decryptNullable } from "@/lib/crypto";
+import { signPayload, type SignedPayloadResult } from "@/lib/signature";
 
 import {
   requirePermission,
@@ -28,6 +30,7 @@ export interface ExportCsvResponse {
   csvContent: string;
   totalExported: number;
   truncated: boolean;
+  digitalSignature: SignedPayloadResult | null;
 }
 
 /**
@@ -233,7 +236,13 @@ export async function exportAuditLogsCsv(
     const truncated = rawLogs.length > MAX_EXPORT;
 
     const logs: AuditLogItem[] = rawLogs
-      .slice(0, MAX_EXPORT);
+      .slice(0, MAX_EXPORT)
+      .map((log) => ({
+        ...log,
+        details: decryptJson(log.details),
+        ipAddress: decryptNullable(log.ipAddress),
+        userAgent: decryptNullable(log.userAgent),
+      }));
 
     // 4. Header CSV.
     const headers = [
@@ -275,6 +284,14 @@ export async function exportAuditLogsCsv(
 
     const filename = `audit-log-export-${today}.csv`;
 
+    // 6b. Digital signature (Ed25519) atas konten CSV ekspor (opsional jika key tersedia).
+    let digitalSignature: SignedPayloadResult | null = null;
+    try {
+      digitalSignature = signPayload(csvContent);
+    } catch {
+      digitalSignature = null;
+    }
+
     // 7. Catat aktivitas ekspor.
     // Pastikan AUDIT_EXPORT ditambahkan ke daftar action
     // yang didukung oleh audit-logger.ts.
@@ -286,6 +303,8 @@ export async function exportAuditLogsCsv(
       details: {
         totalExported: logs.length,
         truncated,
+        signed: digitalSignature !== null,
+        signatureSha256: digitalSignature?.sha256 ?? null,
         filters: {
           action: params.action ?? null,
           startDate: params.startDate ?? null,
@@ -306,6 +325,7 @@ export async function exportAuditLogsCsv(
         csvContent,
         totalExported: logs.length,
         truncated,
+        digitalSignature,
       },
     };
 

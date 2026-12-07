@@ -8,6 +8,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { createAuditLog } from "@/lib/audit-logger";
+import { encryptText } from "@/lib/crypto";
 import type { ActionResult } from "@/types/auth";
 
 export interface UpdateProfileInput {
@@ -60,8 +61,8 @@ export async function updateProfile(
 
     const updated = await prisma.user.update({
       where: { id: currentUser.id },
-      data: { name, email },
-      select: { name: true, email: true },
+      data: { name: encryptText(name), email },
+      select: { email: true },
     });
 
     await createAuditLog({
@@ -71,7 +72,7 @@ export async function updateProfile(
       resource: "User",
       details: {
         oldName: currentUser.name,
-        newName: updated.name,
+        newName: name,
         oldEmail: currentUser.email,
         newEmail: updated.email,
       },
@@ -80,7 +81,7 @@ export async function updateProfile(
     return {
       success: true,
       message: "Profil berhasil diperbarui.",
-      data: updated,
+      data: { name, email: updated.email },
     };
   } catch (error) {
     console.error("[updateProfile] Error:", error);
