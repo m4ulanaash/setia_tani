@@ -4,6 +4,14 @@ Platform website *company profile*, katalog produk lokal, dan sistem manajemen t
 
 ---
 
+## Link Video Demo
+
+Video rekaman demo lengkap aplikasi **Setia Tani** (mencakup *Authentication*, *Authorization*, *Accounting*, *Data at Rest*, *Data in Transit*, *Key Management*, dan *Digital Signature*):
+
+- **YouTube:** https://youtu.be/6TqjcAK4QJM
+
+---
+
 ## Fitur Utama
 
 ### 1. Website Company Profile & Katalog Produk
